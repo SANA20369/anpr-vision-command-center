@@ -1,0 +1,17 @@
+node_modules/
+.env
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python-version
+
+# Model weights and generated data (download locally)
+python_service/models/*.pt
+python_service/uploads/
+python_service/output/
+*.log

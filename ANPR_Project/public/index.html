@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Automated Number Plate Recognition (ANPR) Vision Command Center">
+  <title>ANPR // Vision Command Center</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar: Gate Control Console -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">A</span>
+        <div>
+          <div class="brand-title">ANPR<span class="accent">.VISION</span></div>
+          <div class="brand-sub">COMMAND CENTER</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">GATE CONTROL CONSOLE</p>
+        <label class="field-label" for="gateMode">Gate Operation Mode</label>
+        <select id="gateMode" class="control-select">
+          <option value="Toll Booth">Toll Booth</option>
+          <option value="Parking Entry" selected>Parking Entry</option>
+          <option value="Parking Exit">Parking Exit</option>
+        </select>
+
+        <label class="field-label" for="vehicleClass">Vehicle Category</label>
+        <select id="vehicleClass" class="control-select">
+          <option value="Car / LMV" selected>Car / LMV</option>
+          <option value="2-Wheeler">2-Wheeler</option>
+          <option value="Commercial / Heavy">Commercial / Heavy</option>
+          <option value="Electric Vehicle (EV)">Electric Vehicle (EV)</option>
+        </select>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">VISION ENGINE</p>
+        <div class="engine-pill">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Checking services…</span>
+        </div>
+        <p class="engine-note">Active Pipeline: <strong>YOLOv8 / OpenCV Contour + EasyOCR</strong></p>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">TARIFF MATRIX (INR)</p>
+        <table class="tariff-table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Toll</th>
+              <th>Park/hr</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Car / LMV</td><td>₹60</td><td>₹20</td></tr>
+            <tr><td>2-Wheeler</td><td>₹30</td><td>₹10</td></tr>
+            <tr><td>Commercial / Heavy</td><td>₹140</td><td>₹50</td></tr>
+            <tr><td>EV (Green)</td><td>₹0</td><td>₹10</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+
+    <!-- Main Dashboard -->
+    <main class="main-content">
+      <!-- Top HUD Banner -->
+      <header class="hud-banner">
+        <div>
+          <p class="eyebrow">DETECT → ENHANCE (CLAHE) → SEGMENT (OTSU) → OCR TELEMETRY</p>
+          <h1>ANPR <span>//</span> VISION COMMAND CENTER</h1>
+        </div>
+        <div class="mode-badge" id="modeBadge">SYSTEM READY | PARKING ENTRY</div>
+      </header>
+
+      <!-- KPI Telemetry Strip -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">VEHICLES PROCESSED</span>
+          <strong class="kpi-value" id="kpiCount">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">REVENUE COLLECTED</span>
+          <strong class="kpi-value" id="kpiRevenue">₹ 0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">AVG OCR CONFIDENCE</span>
+          <strong class="kpi-value" id="kpiConfidence">0.0%</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">ACTIVE GATE MODE</span>
+          <strong class="kpi-value kpi-mode" id="kpiMode">Parking Entry</strong>
+        </div>
+      </section>
+
+      <!-- Upload & Actions -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">STEP 01 // INPUT FRAME</p>
+            <h2>Upload Traffic / Vehicle Image</h2>
+          </div>
+          <span class="tag">JPG · PNG · MAX 10 MB</span>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="imageInput">
+          <input id="imageInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+          <span class="upload-icon">↑</span>
+          <strong>Drop vehicle frame here or click to browse</strong>
+          <span class="muted">Processed locally by your Python ANPR service.</span>
+        </label>
+
+        <div class="preview-bar hidden" id="previewWrap">
+          <img id="previewImage" alt="Selected vehicle preview">
+          <div class="preview-info">
+            <span id="fileName"></span>
+            <button id="removeImage" class="btn-link" type="button">Remove image</button>
+          </div>
+        </div>
+
+        <button class="btn-primary" id="runButton" type="button" disabled>
+          <span>RUN ANPR RECOGNITION PIPELINE</span>
+          <span aria-hidden="true">→</span>
+        </button>
+
+        <div id="errorBox" class="error-box hidden"></div>
+      </section>
+
+      <!-- Loading State -->
+      <section id="loadingState" class="panel center-state hidden">
+        <div class="loader"></div>
+        <strong>Running Detection, CLAHE Enhancement, Otsu Segmentation &amp; Multi-View OCR…</strong>
+      </section>
+
+      <!-- Results Stage Viewer + Verification -->
+      <section id="resultsSection" class="hidden">
+        <div class="stage-grid">
+          <div class="panel stage-main">
+            <div class="panel-header">
+              <p class="eyebrow">01 // LOCALIZATION &amp; BOUNDING BOX</p>
+              <span class="tag" id="plateCountTag">0 PLATE(S)</span>
+            </div>
+            <div class="img-box">
+              <img id="annotatedImage" alt="Annotated vehicle with detected plate">
+            </div>
+          </div>
+
+          <div class="stage-side">
+            <div class="panel stage-small">
+              <p class="eyebrow">02 // ROI CROP &amp; EXTRACTION</p>
+              <div class="img-box crop-box">
+                <img id="cropImage" alt="Cropped number plate">
+              </div>
+            </div>
+            <div class="stage-subgrid">
+              <div class="panel stage-small">
+                <p class="eyebrow">03 // CLAHE / ENHANCED</p>
+                <div class="img-box crop-box">
+                  <img id="enhancedImage" alt="Enhanced plate view">
+                </div>
+              </div>
+              <div class="panel stage-small">
+                <p class="eyebrow">04 // OTSU / SEGMENTED</p>
+                <div class="img-box crop-box">
+                  <img id="segmentedImage" alt="Segmented binary plate view">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Digital HSRP Preview + Human-in-the-Loop Override -->
+        <div class="panel verification-panel">
+          <div class="hsrp-wrap">
+            <div class="hsrp-plate" id="hsrpPlate">
+              <div class="hsrp-ind">
+                <span class="hsrp-chakra"></span>
+                <span>IND</span>
+              </div>
+              <div class="hsrp-number" id="hsrpText">WB24AB1234</div>
+            </div>
+          </div>
+
+          <div class="verify-grid">
+            <div class="verify-field">
+              <label class="field-label" for="verifiedInput">Verified Registration Number (Editable Override)</label>
+              <input id="verifiedInput" class="override-input" type="text" placeholder="Enter plate number" maxlength="15">
+              <span class="muted">Correct any misread series characters before authorizing.</span>
+            </div>
+            <div class="metric-box">
+              <span class="kpi-label">OCR CONFIDENCE</span>
+              <strong class="kpi-value" id="resConfidence">0.00%</strong>
+            </div>
+            <div class="metric-box">
+              <span class="kpi-label">CALCULATED TARIFF</span>
+              <strong class="kpi-value" id="resTariff">₹ 0</strong>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="authorizeBtn" class="btn-primary btn-authorize" type="button">
+              ✓ AUTHORIZE &amp; LOG TO GATE LEDGER
+            </button>
+            <button id="downloadJsonBtn" class="btn-secondary" type="button">
+              Download JSON
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Toll & Parking Telemetry Log -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">AUDIT LOG // PARKING_LOG.CSV</p>
+            <h2>Live Toll &amp; Parking Telemetry Log</h2>
+          </div>
+          <div class="header-actions">
+            <button id="exportCsvBtn" class="btn-secondary btn-sm" type="button">↓ Export CSV Ledger</button>
+            <button id="clearLogBtn" class="btn-link" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Plate Number</th>
+                <th>Vehicle Class</th>
+                <th>Mode</th>
+                <th>Timestamp</th>
+                <th>Fee (INR)</th>
+                <th>Confidence (%)</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <tr class="empty-row"><td colspan="6">No authorized transactions yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        ACADEMIC PROJECT DEMONSTRATION <span>·</span> BRAINWARE UNIVERSITY <span>·</span> ANPR VISION COMMAND CENTER
+      </footer>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
