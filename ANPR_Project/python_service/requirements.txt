@@ -1,8 +1,0 @@
-ultralytics
-opencv-python-headless
-easyocr
-numpy
-fastapi
-uvicorn[standard]
-python-multipart
-huggingface_hub
