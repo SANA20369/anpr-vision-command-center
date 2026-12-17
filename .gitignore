@@ -1,17 +1,8 @@
-node_modules/
-.env
-.DS_Store
-Thumbs.db
-
-# Python
+﻿node_modules/
+temp_uploads/
 __pycache__/
-*.py[cod]
+*.pyc
+.env
+models/*.pt
 .venv/
-venv/
-.python-version
-
-# Model weights and generated data (download locally)
-python_service/models/*.pt
-python_service/uploads/
-python_service/output/
-*.log
+**/.venv/
